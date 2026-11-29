@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use ckbadger_store::{
     types::{
         participant_roles, ItemDelta, ItemKind, LockCallEntry, ParticipantDelta, ParticipantId,
@@ -116,14 +112,13 @@ fn participant_ref(
     }
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/addresses/{addr}/activities", get(get_address_activities))
-        .route("/activities", get(get_global_activities))
-        .route("/activities/latest", get(get_latest_activities))
+super::rest_routes! {
+    get "/addresses/{addr}/activities" => get_address_activities,
+    get "/activities" => get_global_activities,
+    get "/activities/latest" => get_latest_activities,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ActivityParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -257,7 +252,7 @@ pub struct ParticipantResponse {
     pub tags: u16,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct LatestActivityParams {
     #[serde(default = "default_latest_limit")]
     limit: usize,

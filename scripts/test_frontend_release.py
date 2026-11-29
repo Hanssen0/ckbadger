@@ -79,6 +79,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             '/api/v1/transactions': {'data': [], 'limit': 20, 'nextCursor': None, 'hasMore': False},
             f'/api/v1/transactions/{TX}/detail': transaction,
             f'/api/v1/transactions/{TX}/cell-deps': [],
+            f'/api/v1/transactions/{TX}/cycles': {'status': 'done', 'cycles': 123},
             f'/api/v1/transactions/{TX}/lifecycle': {'hash': TX, 'phase': 'committed',
                 'proposalId': '0x1234', 'proposedIn': None,
                 'committedIn': {'blockNumber': 42, 'blockHash': HEADER, 'timestamp': block['timestamp']},
@@ -93,6 +94,10 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.send_json({'error': 'initializing', 'message': f'{network} fixture API reached {path}'}, 503)
 
     def do_POST(self):
+        if self.path == f'/api/v1/transactions/{TX}/calculate-cycles':
+            self.server.requests.append(('POST', self.path, None))
+            self.send_json({'status': 'calculating', 'cycles': None, 'error': None})
+            return
         request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         self.server.requests.append(('POST', self.path, request))
         if self.path == '/api/v1/scripts/lookup':
@@ -292,7 +297,47 @@ def main():
                 assert body == 'not found'
                 _, body = get('/api/mainnet/v1/blocks/42', accept='text/markdown')
                 assert json.loads(body)['fixtureNetwork'] == 'mainnet'
-                print(f'PASS: embedded binary, {matrix_count} network/route/profile combinations, negotiation, discovery, debugger, HEAD, HTML, errors and HTTPS origin')
+                def mcp(method, params=None, version=None):
+                    message = {'jsonrpc': '2.0', 'id': 1, 'method': method}
+                    if params is not None:
+                        message['params'] = params
+                    headers = {'Content-Type': 'application/json',
+                               'Accept': 'application/json, text/event-stream'}
+                    if version is not None:
+                        headers['MCP-Protocol-Version'] = version
+                    request = urllib.request.Request(
+                        f'http://127.0.0.1:{port}/mcp', data=json.dumps(message).encode(), headers=headers)
+                    with opener.open(request, timeout=15) as response:
+                        payload = json.load(response)
+                    assert 'result' in payload, payload
+                    return payload['result']
+
+                init = mcp('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {},
+                                          'clientInfo': {'name': 'release-test', 'version': '1'}})
+                version = init['protocolVersion']
+                tools = {tool['name']: tool for tool in mcp('tools/list', version=version)['tools']}
+                assert len(tools) == 134
+                assert 'statistics_get_network_stats' in tools
+                calculations = (
+                    ('transactions_trigger_cycles_calculation', {'hash': TX}, 'status', 'calculating'),
+                    ('transactions_get_cycles_status', {'hash': TX}, 'cycles', 123),
+                    ('blocks_get_block_fee_stats', {'id': '42'}, 'totalCycles', 123),
+                )
+                for name, arguments, key, expected in calculations:
+                    assert not tools[name]['annotations']['readOnlyHint']
+                    result = mcp('tools/call', {'name': name,
+                                                'arguments': {'network': 'testnet', **arguments}}, version)
+                    assert result['structuredContent'][key] == expected, result
+                assert 'spore_serve_media' not in tools and 'spore_render_spore_svg' not in tools
+                assert tools['blocks_get_block']['annotations']['readOnlyHint']
+                for network in servers:
+                    block = mcp('tools/call', {'name': 'blocks_get_block',
+                                               'arguments': {'network': network, 'id': '42'}}, version)
+                    assert block['structuredContent']['fixtureNetwork'] == network
+                deps = mcp('tools/call', {'name': 'transactions_get_cell_deps',
+                                         'arguments': {'network': 'testnet', 'hash': TX}}, version)
+                assert deps['structuredContent'] == {'data': []}
+                print(f'PASS: embedded binary, {matrix_count} network/route/profile combinations, negotiation, discovery, debugger, HEAD, HTML, errors, HTTPS origin and MCP')
                 if args.benchmark_against:
                     baseline = Path(args.benchmark_against).resolve(strict=True)
                     baseline_root = root / 'baseline'

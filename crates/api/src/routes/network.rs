@@ -1,11 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use axum::{
-    extract::{Path as AxumPath, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path as AxumPath, Query, State};
 use serde::{Deserialize, Serialize};
 
 use ckbadger_store::network_keys::{bucket_of, Granularity, Metric};
@@ -207,13 +203,12 @@ pub struct NetworkSummary {
     pub active_round: Option<ActiveCrawlResponse>,
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/network/summary", get(summary))
-        .route("/network/distributions", get(distributions))
-        .route("/network/history", get(history))
-        .route("/network/peers", get(peers))
-        .route("/network/peers/{peer_id}", get(peer_by_id))
+super::rest_routes! {
+    get "/network/summary" => summary,
+    get "/network/distributions" => distributions,
+    get "/network/history" => history,
+    get "/network/peers" => peers,
+    get "/network/peers/{peer_id}" => peer_by_id,
 }
 
 async fn summary(State(state): State<Arc<AppState>>) -> ApiResult<NetworkSummary> {
@@ -331,7 +326,7 @@ async fn distributions(State(state): State<Arc<AppState>>) -> ApiResult<NetworkD
     })
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct HistoryQuery {
     pub metric: String,
     pub granularity: String,
@@ -524,7 +519,7 @@ fn parse_observation_filter(
         .transpose()
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct PeersQuery {
     pub cursor: Option<String>,
     pub limit: Option<usize>,

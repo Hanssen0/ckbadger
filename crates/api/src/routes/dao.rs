@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use ckbadger_common::dao::{
     calculate_dao_compensation_from_ar, calculate_estimated_apc, extract_s_from_dao,
 };
@@ -27,27 +23,20 @@ const CHART_CACHE_TTL: Duration = Duration::from_secs(3600);
 const DAO_STATS_CACHE_TTL: Duration = Duration::from_secs(30);
 const DAO_ADDRESS_SUMMARY_CACHE_TTL: Duration = Duration::from_secs(30);
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/dao/deposits", get(list_deposits))
-        .route("/dao/deposits/{lock_hash}", get(get_deposits_by_address))
-        .route("/dao/summary/{lock_hash}", get(get_address_dao_summary))
-        .route("/dao/statistics", get(get_statistics))
-        .route("/dao/top-depositors", get(get_top_depositors))
-        .route("/dao/calculator", get(calculate_compensation))
-        .route("/dao/charts/total-deposit", get(get_total_deposit_chart))
-        .route("/dao/charts/daily-deposit", get(get_daily_deposit_chart))
-        .route(
-            "/dao/charts/daily-depositors",
-            get(get_daily_depositors_chart),
-        )
-        .route(
-            "/dao/charts/circulation-ratio",
-            get(get_circulation_ratio_chart),
-        )
+super::rest_routes! {
+    get "/dao/deposits" => list_deposits,
+    get "/dao/deposits/{lock_hash}" => get_deposits_by_address,
+    get "/dao/summary/{lock_hash}" => get_address_dao_summary,
+    get "/dao/statistics" => get_statistics,
+    get "/dao/top-depositors" => get_top_depositors,
+    get "/dao/calculator" => calculate_compensation,
+    get "/dao/charts/total-deposit" => get_total_deposit_chart,
+    get "/dao/charts/daily-deposit" => get_daily_deposit_chart,
+    get "/dao/charts/daily-depositors" => get_daily_depositors_chart,
+    get "/dao/charts/circulation-ratio" => get_circulation_ratio_chart,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -239,7 +228,7 @@ pub struct DaoTopDepositorsResponse {
     pub depositors: Vec<DaoTopDepositorResponse>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CalculatorParams {
     capacity: String,
     deposit_block: i64,

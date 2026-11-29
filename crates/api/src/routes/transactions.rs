@@ -1,7 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    routing::{get, post},
-    Extension, Router,
+    Extension,
 };
 use ckb_store_reader::RpcTransactionView;
 use ckb_types::packed;
@@ -81,24 +80,17 @@ pub(crate) fn tx_fee_rate(fee: u128, size_in_block: i32) -> String {
     (fee * 1000 / denominator).to_string()
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/transactions", get(list_transactions))
-        .route("/transactions/{hash}", get(get_transaction))
-        .route("/transactions/{hash}/detail", get(get_transaction_detail))
-        .route("/transactions/{hash}/cell-deps", get(get_cell_deps))
-        .route("/transactions/{hash}/cycles", get(get_cycles_status))
-        .route(
-            "/transactions/{hash}/lifecycle",
-            get(get_transaction_lifecycle),
-        )
-        .route(
-            "/transactions/{hash}/calculate-cycles",
-            post(trigger_cycles_calculation),
-        )
+super::rest_routes! {
+    get "/transactions" => list_transactions,
+    get "/transactions/{hash}" => get_transaction,
+    get "/transactions/{hash}/detail" => get_transaction_detail; legacy "get_transaction",
+    get "/transactions/{hash}/cell-deps" => get_cell_deps,
+    get "/transactions/{hash}/cycles" => get_cycles_status; calculation "Read transaction cycles status. May enqueue a calculation if no result is cached.",
+    get "/transactions/{hash}/lifecycle" => get_transaction_lifecycle,
+    post "/transactions/{hash}/calculate-cycles" => trigger_cycles_calculation; calculation "Request transaction cycles calculation. May enqueue work if no result is cached.",
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,

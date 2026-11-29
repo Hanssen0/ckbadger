@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,20 +18,16 @@ use crate::utils::{
 use crate::warmup::CachedAssetEntry;
 use crate::AppState;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/tokens", get(list_tokens))
-        .route("/tokens/{type_hash}", get(get_token))
-        .route("/tokens/{type_hash}/holders", get(get_token_holders))
-        .route("/tokens/{type_hash}/transfers", get(get_token_transfers))
-        .route("/tokens/{type_hash}/activities", get(get_token_activities))
-        .route(
-            "/tokens/{type_hash}/charts/capacity-history",
-            get(get_token_capacity_chart),
-        )
+super::rest_routes! {
+    get "/tokens" => list_tokens,
+    get "/tokens/{type_hash}" => get_token,
+    get "/tokens/{type_hash}/holders" => get_token_holders,
+    get "/tokens/{type_hash}/transfers" => get_token_transfers,
+    get "/tokens/{type_hash}/activities" => get_token_activities,
+    get "/tokens/{type_hash}/charts/capacity-history" => get_token_capacity_chart,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -44,21 +36,21 @@ pub struct ListParams {
     search: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct HolderParams {
     #[serde(default = "default_limit")]
     limit: i64,
     cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct TransferParams {
     #[serde(default = "default_limit")]
     limit: i64,
     cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ChartRangeParams {
     from: Option<String>,
     to: Option<String>,
@@ -553,7 +545,7 @@ pub struct TokenTransferDetail {
     pub is_burn: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ActivityParams {
     #[serde(default = "default_limit")]
     limit: i64,

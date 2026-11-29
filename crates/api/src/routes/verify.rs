@@ -21,7 +21,7 @@
 //! * **Read-only.** It never writes, never triggers the indexer and never calls
 //!   the node — the indexer stays the only writer of chain stores.
 
-use axum::{extract::State, routing::post, Json, Router};
+use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -46,11 +46,11 @@ const ROW_OVERHEAD_BYTES: usize = 64;
 /// verifier reports an uncovered family rather than comparing against silence.
 const SUPPORTED_KINDS: &[&str] = &["token"];
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new().route("/verify/entity-statistics", post(export_entity_statistics))
+super::rest_routes! {
+    post "/verify/entity-statistics" => export_entity_statistics; large_read "Keep the complete anchored export in a single response",
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EntityStatisticsRequest {
     pub entities: Vec<EntityRef>,
@@ -60,14 +60,14 @@ pub struct EntityStatisticsRequest {
     pub max_daily_rows: Option<usize>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EntityRef {
     pub kind: String,
     pub id: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AnchorRef {
     pub block_number: i64,

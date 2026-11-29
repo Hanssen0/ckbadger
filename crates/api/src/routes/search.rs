@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Query, State};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -19,11 +15,11 @@ use crate::warmup::{CachedAssetEntry, CachedScriptEntry, CACHE_KEY_SCRIPTS_NAMED
 use crate::AppState;
 use tracing::instrument;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new().route("/search", get(search))
+super::rest_routes! {
+    get "/search" => search,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct SearchParams {
     q: String,
 }

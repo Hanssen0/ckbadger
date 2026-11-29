@@ -1,11 +1,7 @@
 #![allow(clippy::type_complexity)]
 #![allow(clippy::manual_is_multiple_of)]
 
-use axum::{
-    extract::{Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Query, State};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -1637,28 +1633,18 @@ fn analyze_cell_data(
     })
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/cells/live-summary", get(get_live_cell_summary))
-        .route("/cells/live", get(list_live_cells))
-        .route("/cells/by-script", get(list_cells_by_script))
-        .route("/cells/{tx_hash}/{output_index}", get(get_cell))
-        .route("/addresses/top", get(get_top_addresses))
-        .route("/addresses/active", get(get_active_addresses))
-        .route("/addresses/{addr}", get(get_address))
-        .route(
-            "/addresses/{addr}/transactions",
-            get(get_address_transactions),
-        )
-        .route(
-            "/addresses/prefix/{prefix}/transactions",
-            get(get_prefix_transactions),
-        )
-        .route(
-            "/addresses/{addr}/dotcell-names",
-            get(get_address_dotcell_names),
-        )
-        .route("/addresses/{addr}/tokens", get(get_address_tokens))
+super::rest_routes! {
+    get "/cells/live-summary" => get_live_cell_summary,
+    get "/cells/live" => list_live_cells,
+    get "/cells/by-script" => list_cells_by_script,
+    get "/cells/{tx_hash}/{output_index}" => get_cell; legacy "get_cell",
+    get "/addresses/top" => get_top_addresses,
+    get "/addresses/active" => get_active_addresses,
+    get "/addresses/{addr}" => get_address,
+    get "/addresses/{addr}/transactions" => get_address_transactions,
+    get "/addresses/prefix/{prefix}/transactions" => get_prefix_transactions,
+    get "/addresses/{addr}/dotcell-names" => get_address_dotcell_names,
+    get "/addresses/{addr}/tokens" => get_address_tokens,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1756,7 +1742,7 @@ async fn get_live_cell_summary(
     })
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListCellsParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -1766,7 +1752,7 @@ pub struct ListCellsParams {
     cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListCellsByScriptParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -1940,7 +1926,7 @@ pub struct TopAddressResponse {
     pub transactions_count: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct TopAddressesParams {
     #[serde(default = "default_top_limit")]
     limit: i64,
@@ -1950,7 +1936,7 @@ fn default_top_limit() -> i64 {
     100
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ActiveAddressesParams {
     #[serde(default = "default_top_limit")]
     limit: i64,
@@ -1998,14 +1984,14 @@ pub struct AddressTransactionResponse {
     pub script_labels: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct AddressTxParams {
     #[serde(default = "default_limit")]
     limit: i64,
     cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct AddressTokensParams {
     #[serde(default = "default_limit")]
     limit: i64,

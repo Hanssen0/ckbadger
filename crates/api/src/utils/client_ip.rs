@@ -8,7 +8,7 @@ use axum::http::HeaderMap;
 /// caller-controlled and ignored. A loopback peer is a trusted local proxy hop,
 /// so the first valid `X-Forwarded-For` address (or `X-Real-IP`) identifies the
 /// remote client. Supplying no socket peer never makes headers trustworthy.
-pub(crate) fn resolve_client_ip(peer_ip: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
+pub fn resolve_client_ip(peer_ip: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
     match peer_ip {
         Some(ip) if !ip.is_loopback() => return Some(ip),
         None => return None,

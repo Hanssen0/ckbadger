@@ -2,8 +2,7 @@
 
 use axum::{
     extract::{Path, Query, State},
-    routing::{get, post},
-    Json, Router,
+    Json,
 };
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -62,25 +61,18 @@ pub(crate) fn load_script_versions_cached(
         })
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/scripts", get(list_scripts))
-        .route("/scripts/lookup", post(lookup_scripts))
-        .route("/scripts/code-cell", get(get_code_cell))
-        .route("/scripts/code-cells", get(get_code_cells))
-        .route(
-            "/scripts/charts/capacity-history",
-            get(get_script_capacity_history_chart_by_code_hash),
-        )
-        .route("/scripts/{name}", get(get_script))
-        .route("/scripts/{name}/usage", get(get_script_usage))
-        .route(
-            "/scripts/{name}/charts/capacity-history",
-            get(get_script_capacity_history_chart),
-        )
+super::rest_routes! {
+    get "/scripts" => list_scripts,
+    post "/scripts/lookup" => lookup_scripts; read_only "Batch lookup; does not write",
+    get "/scripts/code-cell" => get_code_cell,
+    get "/scripts/code-cells" => get_code_cells,
+    get "/scripts/charts/capacity-history" => get_script_capacity_history_chart_by_code_hash,
+    get "/scripts/{name}" => get_script,
+    get "/scripts/{name}/usage" => get_script_usage,
+    get "/scripts/{name}/charts/capacity-history" => get_script_capacity_history_chart,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -95,7 +87,7 @@ pub struct ListParams {
     sort_direction: SortDirection,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum ScriptSortKey {
     Name,
@@ -112,7 +104,7 @@ fn default_script_sort_key() -> ScriptSortKey {
     ScriptSortKey::Name
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum SortDirection {
     Asc,
@@ -158,7 +150,7 @@ pub struct DeploymentUsage {
 }
 
 /// Request body for bulk script lookup by code_hash
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LookupScriptsRequest {
     /// List of code_hash values (hex strings with 0x prefix)
@@ -1355,7 +1347,7 @@ async fn lookup_scripts(
     ok(result)
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CodeCellQuery {
     code_hash: String,
     hash_type: Option<String>,
@@ -1383,7 +1375,7 @@ impl CodeCellQuery {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ScriptCapacityHistoryQuery {
     code_hash: Option<String>,
     script_kind: Option<String>,
@@ -1391,7 +1383,7 @@ pub struct ScriptCapacityHistoryQuery {
     to: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ScriptCapacityHistoryByCodeHashQuery {
     code_hash: String,
     hash_type: Option<String>,

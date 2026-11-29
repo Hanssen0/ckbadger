@@ -4,6 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// Maximum time the transaction calculation endpoint waits for a worker result.
+pub const CYCLES_RESULT_WAIT_TIMEOUT: Duration = Duration::from_secs(12);
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum CyclesStatus {
@@ -24,7 +27,6 @@ pub struct CyclesStatusResponse {
 
 pub struct CyclesClient {
     request_dir: Option<PathBuf>,
-    wait_timeout: Duration,
     poll_interval: Duration,
 }
 
@@ -32,7 +34,6 @@ impl CyclesClient {
     pub fn new(request_dir: Option<PathBuf>) -> Arc<Self> {
         Arc::new(Self {
             request_dir,
-            wait_timeout: Duration::from_secs(12),
             poll_interval: Duration::from_millis(250),
         })
     }
@@ -40,13 +41,12 @@ impl CyclesClient {
     pub fn disabled() -> Arc<Self> {
         Arc::new(Self {
             request_dir: None,
-            wait_timeout: Duration::from_secs(12),
             poll_interval: Duration::from_millis(250),
         })
     }
 
     pub fn wait_timeout(&self) -> Duration {
-        self.wait_timeout
+        CYCLES_RESULT_WAIT_TIMEOUT
     }
 
     pub fn poll_interval(&self) -> Duration {

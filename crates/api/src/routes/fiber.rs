@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use ckbadger_store::types::FiberChannelState;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -11,15 +7,11 @@ use crate::response::{default_limit, ok, ApiError, ApiResult, CursorPaginatedRes
 use crate::utils::{address_to_lock_script_hash, is_ckb_address, parse_hash32};
 use crate::AppState;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/fiber/channels", get(list_channels))
-        .route("/fiber/channels/{channel_id}", get(get_channel))
-        .route(
-            "/addresses/{addr}/fiber/channels",
-            get(get_address_channels),
-        )
-        .route("/fiber/stats", get(get_stats))
+super::rest_routes! {
+    get "/fiber/channels" => list_channels,
+    get "/fiber/channels/{channel_id}" => get_channel,
+    get "/addresses/{addr}/fiber/channels" => get_address_channels,
+    get "/fiber/stats" => get_stats,
 }
 
 // ── Response types ──────────────────────────────────────────────────────
@@ -75,7 +67,7 @@ pub struct FiberStatsResponse {
 
 // ── Query / path params ─────────────────────────────────────────────────
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListChannelsParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -83,7 +75,7 @@ pub struct ListChannelsParams {
     state: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct AddressChannelsParams {
     #[serde(default = "default_limit")]
     limit: i64,

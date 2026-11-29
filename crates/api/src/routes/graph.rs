@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use ckb_types::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -15,14 +11,13 @@ use crate::utils::{parse_hash32, parse_output_index, validate_block_number};
 use crate::AppState;
 use tracing::instrument;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/graph/cell/{tx_hash}/{output_index}", get(get_cell_graph))
-        .route("/graph/transaction/{hash}", get(get_tx_graph))
-        .route("/graph/proposals/{block_number}", get(get_proposal_graph))
+super::rest_routes! {
+    get "/graph/cell/{tx_hash}/{output_index}" => get_cell_graph,
+    get "/graph/transaction/{hash}" => get_tx_graph,
+    get "/graph/proposals/{block_number}" => get_proposal_graph,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct GraphParams {
     #[serde(default = "default_depth")]
     depth: i32,

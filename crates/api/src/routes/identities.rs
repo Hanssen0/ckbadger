@@ -1,7 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    routing::get,
-    Json, Router,
+    Json,
 };
 use ckbadger_store::types::{
     identity_alias, identity_sentinel_for, identity_sentinel_standard, LockScriptEntry,
@@ -124,7 +123,7 @@ async fn get_identity_collection(
 
 const IDENTITY_HOLDER_LIST_CACHE_TTL: Duration = Duration::from_secs(30);
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct IdentityCollectionHoldersParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -1229,7 +1228,7 @@ fn default_dotcell_children_limit() -> i64 {
     DOTCELL_CHILDREN_DEFAULT_LIMIT as i64
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct DotCellChildrenParams {
     #[serde(default = "default_dotcell_children_limit")]
     limit: i64,
@@ -1474,63 +1473,22 @@ async fn get_dotcell_ring(State(state): State<Arc<AppState>>) -> ApiResult<DotCe
     })
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        // Registered before the generic `{collection_id}` routes so `ring` and
-        // `items/{id_or_name}` are not read as a collection id.
-        .route("/assets/identities/dotcell/ring", get(get_dotcell_ring))
-        .route(
-            "/assets/identities/dotcell/items/{id_or_name}",
-            get(get_dotcell_item_detail),
-        )
-        .route(
-            "/assets/identities/dotcell/items/{id_or_name}/activities",
-            get(list_dotcell_item_activities),
-        )
-        .route(
-            "/assets/identities/dotcell/items/{id_or_name}/children",
-            get(list_dotcell_item_children),
-        )
-        .route(
-            "/assets/identities/dotbit/items/{identity_id}",
-            get(get_dotbit_item_detail),
-        )
-        .route(
-            "/assets/identities/dotbit/items/{identity_id}/activities",
-            get(list_dotbit_item_activities),
-        )
-        .route(
-            "/assets/identities/did/items/{identity_id}",
-            get(get_did_ckb_item_detail),
-        )
-        .route(
-            "/assets/identities/did/items/{identity_id}/activities",
-            get(list_did_ckb_item_activities),
-        )
-        .route(
-            "/assets/identities/bit-cell/items/{identity_id}",
-            get(get_bit_cell_item_detail),
-        )
-        .route(
-            "/assets/identities/bit-cell/items/{identity_id}/activities",
-            get(list_bit_cell_item_activities),
-        )
-        .route(
-            "/assets/identities/{collection_id}",
-            get(get_identity_collection),
-        )
-        .route(
-            "/assets/identities/{collection_id}/holders",
-            get(list_identity_collection_holders),
-        )
-        .route(
-            "/assets/identities/{collection_id}/activities",
-            get(list_identity_collection_activities),
-        )
-        .route(
-            "/assets/identities/{collection_id}/items",
-            get(list_identity_collection_items),
-        )
+super::rest_routes! {
+    // Keep the specific ring and item routes ahead of generic collection routes.
+    get "/assets/identities/dotcell/ring" => get_dotcell_ring,
+    get "/assets/identities/dotcell/items/{id_or_name}" => get_dotcell_item_detail,
+    get "/assets/identities/dotcell/items/{id_or_name}/activities" => list_dotcell_item_activities,
+    get "/assets/identities/dotcell/items/{id_or_name}/children" => list_dotcell_item_children,
+    get "/assets/identities/dotbit/items/{identity_id}" => get_dotbit_item_detail,
+    get "/assets/identities/dotbit/items/{identity_id}/activities" => list_dotbit_item_activities,
+    get "/assets/identities/did/items/{identity_id}" => get_did_ckb_item_detail,
+    get "/assets/identities/did/items/{identity_id}/activities" => list_did_ckb_item_activities,
+    get "/assets/identities/bit-cell/items/{identity_id}" => get_bit_cell_item_detail,
+    get "/assets/identities/bit-cell/items/{identity_id}/activities" => list_bit_cell_item_activities,
+    get "/assets/identities/{collection_id}" => get_identity_collection,
+    get "/assets/identities/{collection_id}/holders" => list_identity_collection_holders,
+    get "/assets/identities/{collection_id}/activities" => list_identity_collection_activities,
+    get "/assets/identities/{collection_id}/items" => list_identity_collection_items,
 }
 
 #[cfg(test)]

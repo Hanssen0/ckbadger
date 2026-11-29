@@ -1,10 +1,6 @@
 #![allow(clippy::type_complexity)]
 
-use axum::{
-    extract::{Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Query, State};
 use chrono::{DateTime, TimeZone, Utc};
 use ckb_types::utilities::compact_to_difficulty as ckb_compact_to_difficulty;
 use ckbadger_common::sync::{format_duration_smart, BackgroundTaskEntry, SyncProgressData};
@@ -36,78 +32,38 @@ fn load_script_infos_cached(
         .ok_or_else(|| ApiError::warmup_pending("script cache unavailable; warmup in progress"))
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/statistics/network", get(get_network_stats))
-        .route("/statistics/tx-stats", get(get_tx_stats))
-        .route("/statistics/recent-blocks", get(get_recent_blocks))
-        .route(
-            "/charts/transaction-count",
-            get(get_transaction_count_chart),
-        )
-        .route("/charts/cell-count", get(get_cell_count_chart))
-        .route("/charts/knowledge-size", get(get_knowledge_size_chart))
-        .route(
-            "/charts/common-knowledge-composition",
-            get(get_common_knowledge_composition_chart),
-        )
-        .route(
-            "/charts/capacity-turnover-ratio",
-            get(get_capacity_turnover_ratio_chart),
-        )
-        .route(
-            "/charts/cell-size-distribution",
-            get(get_cell_size_distribution_chart),
-        )
-        .route(
-            "/charts/address-cohort-retention",
-            get(get_address_cohort_retention_chart),
-        )
-        .route(
-            "/charts/most-utilized-scripts",
-            get(get_most_utilized_scripts_chart),
-        )
-        .route(
-            "/charts/most-utilized-assets",
-            get(get_most_utilized_assets_chart),
-        )
-        .route(
-            "/charts/block-time-distribution",
-            get(get_block_time_distribution_chart),
-        )
-        .route(
-            "/charts/epoch-time-distribution",
-            get(get_epoch_time_distribution_chart),
-        )
-        .route(
-            "/charts/epoch-time-length",
-            get(get_epoch_time_length_chart),
-        )
-        .route(
-            "/charts/average-block-time",
-            get(get_average_block_time_chart),
-        )
-        .route("/charts/hash-rate", get(get_hash_rate_chart))
-        .route("/charts/difficulty", get(get_difficulty_chart))
-        .route("/charts/uncle-rate", get(get_uncle_rate_chart))
-        .route(
-            "/charts/miner-address-distribution",
-            get(get_miner_address_distribution_chart),
-        )
-        // Economics charts
-        .route("/charts/total-supply", get(get_total_supply_chart))
-        .route("/charts/nominal-apc", get(get_nominal_apc_chart))
-        .route(
-            "/charts/secondary-issuance",
-            get(get_secondary_issuance_chart),
-        )
-        .route("/charts/inflation-rate", get(get_inflation_rate_chart))
-        .route("/charts/hodl-wave", get(get_hodl_wave_chart))
-        // Activity stats
-        .route("/stats/daily-activities", get(get_daily_activity_stats))
-        .route("/stats/activity-summary-24h", get(get_activity_summary_24h))
-        // Asset ecosystem
-        .route("/statistics/asset-ecosystem", get(get_asset_ecosystem))
+super::rest_routes! {
+    get "/statistics/network" => get_network_stats; legacy_projection "get_sync_status",
+    get "/statistics/tx-stats" => get_tx_stats,
+    get "/statistics/recent-blocks" => get_recent_blocks,
+    get "/charts/transaction-count" => get_transaction_count_chart,
+    get "/charts/cell-count" => get_cell_count_chart,
+    get "/charts/knowledge-size" => get_knowledge_size_chart,
+    get "/charts/common-knowledge-composition" => get_common_knowledge_composition_chart,
+    get "/charts/capacity-turnover-ratio" => get_capacity_turnover_ratio_chart,
+    get "/charts/cell-size-distribution" => get_cell_size_distribution_chart,
+    get "/charts/address-cohort-retention" => get_address_cohort_retention_chart,
+    get "/charts/most-utilized-scripts" => get_most_utilized_scripts_chart; large_read "Full-history chart without pagination",
+    get "/charts/most-utilized-assets" => get_most_utilized_assets_chart; large_read "Full-history chart without pagination",
+    get "/charts/block-time-distribution" => get_block_time_distribution_chart,
+    get "/charts/epoch-time-distribution" => get_epoch_time_distribution_chart,
+    get "/charts/epoch-time-length" => get_epoch_time_length_chart,
+    get "/charts/average-block-time" => get_average_block_time_chart,
+    get "/charts/hash-rate" => get_hash_rate_chart,
+    get "/charts/difficulty" => get_difficulty_chart,
+    get "/charts/uncle-rate" => get_uncle_rate_chart,
+    get "/charts/miner-address-distribution" => get_miner_address_distribution_chart,
+    // Economics charts
+    get "/charts/total-supply" => get_total_supply_chart,
+    get "/charts/nominal-apc" => get_nominal_apc_chart,
+    get "/charts/secondary-issuance" => get_secondary_issuance_chart,
+    get "/charts/inflation-rate" => get_inflation_rate_chart,
+    get "/charts/hodl-wave" => get_hodl_wave_chart,
+    // Activity stats
+    get "/stats/daily-activities" => get_daily_activity_stats,
+    get "/stats/activity-summary-24h" => get_activity_summary_24h,
+    // Asset ecosystem
+    get "/statistics/asset-ecosystem" => get_asset_ecosystem,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -3897,7 +3853,7 @@ pub struct ActivitySummary24hResponse {
     pub hours_covered: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct DailyActivityStatsParams {
     #[serde(default = "default_activity_days")]
     days: u32,

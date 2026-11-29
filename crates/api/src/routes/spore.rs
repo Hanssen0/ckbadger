@@ -2,8 +2,6 @@ use axum::{
     extract::{Path, Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
-    routing::get,
-    Router,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -31,43 +29,24 @@ use crate::warmup::{CachedAssetEntry, SporeCache};
 use crate::AppState;
 use ckbadger_store::types::SOLE_SPORES_SENTINEL_COLLECTION;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/spore/clusters", get(list_clusters))
-        .route("/spore/clusters/{cluster_id}", get(get_cluster))
-        .route(
-            "/spore/clusters/{cluster_id}/charts/capacity-history",
-            get(get_cluster_capacity_chart),
-        )
-        .route(
-            "/spore/clusters/{cluster_id}/holders",
-            get(get_cluster_holders),
-        )
-        .route(
-            "/spore/clusters/{cluster_id}/activities",
-            get(get_cluster_activities),
-        )
-        .route(
-            "/spore/clusters/{cluster_id}/spores",
-            get(get_spores_by_cluster),
-        )
-        .route("/spore/objects", get(list_spores))
-        .route("/spore/objects/{spore_id}", get(get_spore))
-        .route(
-            "/spore/objects/{spore_id}/activities",
-            get(list_spore_item_activities),
-        )
-        .route("/spore/objects/{spore_id}/decode", get(decode_spore))
-        .route("/spore/objects/{spore_id}/media/{hash}", get(serve_media))
-        .route("/spore/objects/{spore_id}/render", get(render_spore_svg))
-        .route(
-            "/spore/objects/{spore_id}/charts/capacity-history",
-            get(get_spore_capacity_chart),
-        )
-        .route("/spore/owner/{lock_hash}", get(get_spores_by_owner))
+super::rest_routes! {
+    get "/spore/clusters" => list_clusters,
+    get "/spore/clusters/{cluster_id}" => get_cluster,
+    get "/spore/clusters/{cluster_id}/charts/capacity-history" => get_cluster_capacity_chart,
+    get "/spore/clusters/{cluster_id}/holders" => get_cluster_holders,
+    get "/spore/clusters/{cluster_id}/activities" => get_cluster_activities,
+    get "/spore/clusters/{cluster_id}/spores" => get_spores_by_cluster,
+    get "/spore/objects" => list_spores,
+    get "/spore/objects/{spore_id}" => get_spore,
+    get "/spore/objects/{spore_id}/activities" => list_spore_item_activities,
+    get "/spore/objects/{spore_id}/decode" => decode_spore,
+    get "/spore/objects/{spore_id}/media/{hash}" => serve_media; rest_only "Not a JSON response",
+    get "/spore/objects/{spore_id}/render" => render_spore_svg; rest_only "Not a JSON response",
+    get "/spore/objects/{spore_id}/charts/capacity-history" => get_spore_capacity_chart,
+    get "/spore/owner/{lock_hash}" => get_spores_by_owner,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -99,20 +78,20 @@ fn encode_block_id_cursor(block: i64, id: &[u8]) -> String {
     format!("{}:0x{}", block, hex::encode(id))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ChartRangeParams {
     from: Option<String>,
     to: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ClusterHoldersParams {
     #[serde(default = "default_limit")]
     limit: i64,
     cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ClusterActivitiesParams {
     #[serde(default = "default_limit")]
     limit: i64,

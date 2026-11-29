@@ -1,10 +1,6 @@
 #![allow(clippy::type_complexity)]
 
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use ckb_store_reader::CkbChainReader;
 use ckb_types::utilities::compact_to_difficulty;
 use ckbadger_common::hardforks_for_network;
@@ -21,15 +17,14 @@ use crate::utils::{
 };
 use crate::AppState;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/blocks", get(list_blocks))
-        .route("/blocks/{id}", get(get_block))
-        .route("/blocks/{id}/fee-stats", get(get_block_fee_stats))
-        .route("/blocks/{id}/proposals", get(get_block_proposals))
+super::rest_routes! {
+    get "/blocks" => list_blocks,
+    get "/blocks/{id}" => get_block,
+    get "/blocks/{id}/fee-stats" => get_block_fee_stats; calculation "Read block fee statistics. May enqueue a calculation if the result is not cached.",
+    get "/blocks/{id}/proposals" => get_block_proposals,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,

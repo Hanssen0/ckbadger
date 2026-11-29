@@ -325,8 +325,11 @@ async fn bind_with_retry(addr: &str) -> Result<tokio::net::TcpListener> {
 /// 1. `frontend_dir` is set → serve from filesystem (local override)
 /// 2. Embedded assets exist → serve from binary
 /// 3. Neither → bail with helpful message
-pub async fn run_frontend_server(config: FrontendServiceConfig) -> Result<()> {
-    let app = build_frontend_router(config.clone())?;
+pub async fn run_frontend_server(
+    config: FrontendServiceConfig,
+    extra_routes: Router,
+) -> Result<()> {
+    let app = build_frontend_router(config.clone())?.merge(extra_routes);
 
     let addr = format!("{}:{}", config.host, config.port);
     info!("Starting frontend server on {}", addr);

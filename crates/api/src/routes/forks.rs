@@ -1,10 +1,6 @@
 #![allow(clippy::type_complexity)]
 
-use axum::{
-    extract::{Path, Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Path, Query, State};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -102,17 +98,16 @@ pub struct RecentReorgResponse {
     pub deep_fork: DeepForkStatusResponse,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListForksParams {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/forks", get(list_forks))
-        .route("/forks/recent", get(get_recent_reorg))
-        .route("/forks/{id}", get(get_fork_detail))
+super::rest_routes! {
+    get "/forks" => list_forks,
+    get "/forks/recent" => get_recent_reorg,
+    get "/forks/{id}" => get_fork_detail,
 }
 
 fn deep_fork_info_if_consistent(

@@ -1,7 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    routing::get,
-    Json, Router,
+    Json,
 };
 use ckbadger_common::TokenBalance;
 use ckbadger_store::{
@@ -132,40 +131,18 @@ const NFT_HOLDER_LIST_CACHE_TTL: Duration = Duration::from_secs(30);
 type CellOutpoint = (Vec<u8>, i16);
 pub(super) type LiveBitCellOutpoints = HashMap<Vec<u8>, CellOutpoint>;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/assets", get(list_assets))
-        .route(
-            "/assets/objects/items/{object_id}",
-            get(get_object_item_detail),
-        )
-        .route(
-            "/assets/objects/items/{object_id}/activities",
-            get(list_mnft_item_activities),
-        )
-        .route(
-            "/assets/objects/{collection_id}",
-            get(get_object_collection),
-        )
-        .route(
-            "/assets/objects/{collection_id}/items",
-            get(list_object_collection_items),
-        )
-        .route(
-            "/assets/objects/{collection_id}/holders",
-            get(list_object_collection_holders),
-        )
-        .route(
-            "/assets/objects/{collection_id}/activities",
-            get(list_object_collection_activities),
-        )
-        .route(
-            "/assets/objects/{collection_id}/charts/capacity-history",
-            get(get_object_collection_capacity_chart),
-        )
+super::rest_routes! {
+    get "/assets" => list_assets,
+    get "/assets/objects/items/{object_id}" => get_object_item_detail,
+    get "/assets/objects/items/{object_id}/activities" => list_mnft_item_activities,
+    get "/assets/objects/{collection_id}" => get_object_collection,
+    get "/assets/objects/{collection_id}/items" => list_object_collection_items,
+    get "/assets/objects/{collection_id}/holders" => list_object_collection_holders,
+    get "/assets/objects/{collection_id}/activities" => list_object_collection_activities,
+    get "/assets/objects/{collection_id}/charts/capacity-history" => get_object_collection_capacity_chart,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListParams {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -181,13 +158,13 @@ pub struct ListParams {
     composition_tier: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ChartRangeParams {
     from: Option<String>,
     to: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ObjectItemsParams {
     #[serde(default = "default_limit")]
     pub(crate) limit: i64,
@@ -196,7 +173,7 @@ pub struct ObjectItemsParams {
     pub(crate) status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct MnftItemActivitiesParams {
     #[serde(default = "default_limit")]
     pub(crate) limit: i64,
@@ -204,14 +181,14 @@ pub struct MnftItemActivitiesParams {
     pub(crate) action: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CollectionHoldersParams {
     #[serde(default = "default_limit")]
     limit: i64,
     cursor: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CollectionActivitiesParams {
     #[serde(default = "default_limit")]
     pub(crate) limit: i64,
@@ -219,7 +196,7 @@ pub struct CollectionActivitiesParams {
     pub(crate) action: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum AssetFilterType {
     Token,
@@ -227,7 +204,7 @@ enum AssetFilterType {
     Identity,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum AssetSortKey {
     Name,
@@ -246,7 +223,7 @@ fn default_asset_sort_key() -> AssetSortKey {
     AssetSortKey::Capacity
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum SortDirection {
     Asc,

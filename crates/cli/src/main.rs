@@ -1,3 +1,4 @@
+mod mcp;
 mod sequencer;
 mod supervisor;
 
@@ -825,6 +826,20 @@ fn check_orchestrator_bindings(
     Ok(())
 }
 
+/// MCP is mounted on the same public-facing listener as the explorer and REST proxy.
+fn frontend_mcp_routes(config: &FrontendServiceConfig) -> Result<axum::Router> {
+    let targets = config
+        .networks
+        .iter()
+        .map(|net| (net.name.as_str(), net.api_host.as_str(), net.api_port));
+    mcp::router(targets, &config.build_version)
+}
+
+async fn run_frontend_with_mcp(config: FrontendServiceConfig) -> Result<()> {
+    let mcp_routes = frontend_mcp_routes(&config)?;
+    run_frontend_server(config, mcp_routes).await
+}
+
 /// Build the shared frontend's multi-network config from an orchestrator root.
 ///
 /// Re-reads `<root>/ckbadger.toml` plus each network subdir's `config.toml`
@@ -914,7 +929,7 @@ async fn cmd_internal(workdir: &Path, args: &InternalArgs) -> Result<()> {
         let work = WorkDir::resolve(workdir);
         let frontend_dir = resolve_frontend_dir(&work);
         let frontend_config = build_orchestrator_frontend_config(workdir, frontend_dir)?;
-        return run_frontend_server(frontend_config).await;
+        return run_frontend_with_mcp(frontend_config).await;
     }
 
     let config = load_config(workdir)?;
@@ -982,7 +997,7 @@ async fn cmd_internal(workdir: &Path, args: &InternalArgs) -> Result<()> {
                 default_network: config.ckb.network.clone(),
                 networks,
             };
-            run_frontend_server(frontend_config).await
+            run_frontend_with_mcp(frontend_config).await
         }
         InternalService::Crawler => {
             // The crawler's network store is its only store open; give it this

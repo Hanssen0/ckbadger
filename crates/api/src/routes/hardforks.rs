@@ -1,8 +1,4 @@
-use axum::{
-    extract::{Query, State},
-    routing::get,
-    Router,
-};
+use axum::extract::{Query, State};
 use ckbadger_common::{hardforks_for_network, normalize_network};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -10,7 +6,7 @@ use std::sync::Arc;
 use crate::response::{ok, ApiError, ApiResult};
 use crate::AppState;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct HardforksQuery {
     pub network: Option<String>,
 }
@@ -46,8 +42,8 @@ pub struct HardforkTimelineResponse {
     pub events: Vec<HardforkEventResponse>,
 }
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new().route("/hardforks", get(list_hardforks))
+super::rest_routes! {
+    get "/hardforks" => list_hardforks,
 }
 
 async fn list_hardforks(

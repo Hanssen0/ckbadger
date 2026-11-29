@@ -17,6 +17,7 @@ pub use assets::{
     resolve_dob_collection_name, resolve_object_collection_composition_tier_override,
     resolve_object_collection_name,
 };
+pub use client_ip::resolve_client_ip;
 pub use format::{
     date_keys_inclusive, format_duration, parse_chart_date_range, parse_chart_date_yyyymmdd,
     shannon_to_ckb, shannon_to_ckb_signed, shannon_to_ckb_u128,

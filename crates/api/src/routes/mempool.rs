@@ -1,6 +1,6 @@
 #![allow(clippy::manual_is_multiple_of)]
 
-use axum::{extract::State, routing::get, Router};
+use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -9,12 +9,11 @@ use crate::cache::CacheTtl;
 use crate::response::{ok, ApiError, ApiResult, ApiRouteError};
 use crate::AppState;
 
-pub fn routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/mempool/info", get(get_mempool_info))
-        .route("/mempool/transactions", get(get_mempool_transactions))
-        .route("/mempool/blocks", get(get_mempool_blocks))
-        .route("/mempool/pending-proposals", get(get_pending_proposals))
+super::rest_routes! {
+    get "/mempool/info" => get_mempool_info,
+    get "/mempool/transactions" => get_mempool_transactions,
+    get "/mempool/blocks" => get_mempool_blocks,
+    get "/mempool/pending-proposals" => get_pending_proposals,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
