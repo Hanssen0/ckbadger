@@ -9,8 +9,71 @@ use tracing::warn;
 use ckbadger_store::batch::StoreBatch;
 use ckbadger_store::keys;
 use ckbadger_store::types::{FiberChannel, FiberChannelState, TxActions};
+use ckbadger_store::CkbadgerStore;
 
-use crate::parser::fiber::{parse_commitment_lock_args, CommitmentLockArgs};
+use crate::parser::fiber::{is_commitment_lock, parse_commitment_lock_args, CommitmentLockArgs};
+
+/// Reconcile the legacy commitment index before resuming live writes. Older
+/// rollbacks could delete a mapping while restoring the channel to ForceClosed.
+/// Derive it only from that row's exact, still-live commitment outpoint; an
+/// orphaned or spent output is not evidence for recreating a mapping.
+pub(crate) fn restore_live_commitment_mappings(
+    store: &CkbadgerStore,
+    cells_store: &CkbadgerStore,
+) -> Result<usize> {
+    const PAGE_SIZE: usize = 512;
+    let mut cursor = None;
+    let mut batch = StoreBatch::new(store);
+    loop {
+        let channels = store.list_fiber_channels(
+            PAGE_SIZE,
+            cursor.as_deref(),
+            Some(FiberChannelState::ForceClosed),
+        )?;
+        let Some((last_id, _)) = channels.last() else {
+            break;
+        };
+        cursor = Some(last_id.clone());
+        for (channel_id, channel) in channels {
+            let (Some(tx_hash), Some(output_index)) = (
+                channel.commitment_tx_hash.as_deref(),
+                channel.commitment_output_index,
+            ) else {
+                continue;
+            };
+            let output_index = i16::try_from(output_index)?;
+            let Some(cell) = store.get_cell(tx_hash, output_index, cells_store)? else {
+                continue;
+            };
+            if cell.lock_hash_type != 1
+                || !is_commitment_lock(&cell.lock_code_hash)
+                || parse_commitment_lock_args(&cell.lock_args).is_none()
+            {
+                anyhow::bail!(
+                    "fiber channel 0x{} points to a live non-commitment cell 0x{}:{}",
+                    hex::encode(&channel_id),
+                    hex::encode(tx_hash),
+                    output_index
+                );
+            }
+            let key = blake2b_hash(&cell.lock_args);
+            match batch.get_fiber_channel_id_by_commitment(&key)? {
+                Some(existing) if existing != channel_id => anyhow::bail!(
+                    "conflicting fiber commitment mapping for 0x{}:{}: expected channel 0x{}, found 0x{}",
+                    hex::encode(tx_hash), output_index, hex::encode(&channel_id), hex::encode(existing)
+                ),
+                Some(_) => (),
+                None => batch.put_fiber_channel_by_commitment(&key, &channel_id),
+            }
+        }
+    }
+
+    let restored = batch.len();
+    if restored != 0 {
+        batch.commit()?;
+    }
+    Ok(restored)
+}
 
 /// Per-transaction tally of Fiber event outcomes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1211,6 +1274,17 @@ mod tests {
 
     #[test]
     fn test_settlement_updates_state() {
+        check_settlement_updates_state(false);
+    }
+
+    #[test]
+    fn test_settlement_resumes_after_legacy_mapping_loss() {
+        check_settlement_updates_state(true);
+    }
+
+    fn check_settlement_updates_state(legacy_mapping_loss: bool) {
+        use ckbadger_store::types::LiveCellInfo;
+
         let dir = TempDir::new().unwrap();
         let store = CkbadgerStore::open_domain(dir.path()).unwrap();
 
@@ -1261,6 +1335,51 @@ mod tests {
         let mut batch = StoreBatch::new(&store);
         process_fiber_channel_events(&mut batch, &fc_actions).unwrap();
         batch.commit().unwrap();
+
+        if legacy_mapping_loss {
+            let cells_dir = TempDir::new().unwrap();
+            let cells = CkbadgerStore::open_append_only(cells_dir.path()).unwrap();
+            let tx_hash = [0x42; 32];
+            let cell = LiveCellInfo {
+                capacity: 500_00000000,
+                lock_script_hash: vec![0xAA; 32],
+                lock_code_hash: crate::rpc::parse_hex_to_bytes(
+                    crate::parser::fiber::COMMITMENT_LOCK_CODE_HASH_TESTNET,
+                ),
+                lock_hash_type: 1,
+                lock_args: commitment_args.clone(),
+                type_script_hash: None,
+                type_code_hash: None,
+                type_hash_type: None,
+                type_args: None,
+                data_size: 0,
+                occupied_capacity: 0,
+                udt_amount: None,
+                data_hash: None,
+            };
+            let key = keys::encode_outpoint(&tx_hash, 0);
+            let mut payload = StoreBatch::new(&cells);
+            payload.put_cell_payload(&key, &cell);
+            payload.commit().unwrap();
+            let mut legacy = StoreBatch::new(&store);
+            let hash = blake2b_hash(&commitment_args);
+            legacy.delete_fiber_channel_by_commitment(&hash);
+            legacy.commit().unwrap();
+
+            // Append-only data alone cannot recreate an index entry.
+            assert_eq!(restore_live_commitment_mappings(&store, &cells).unwrap(), 0);
+            assert_eq!(
+                store.get_fiber_channel_id_by_commitment(&hash).unwrap(),
+                None
+            );
+
+            let mut marker = StoreBatch::new(&store);
+            marker.put_live_cell_marker(&key, 5002);
+            marker.commit().unwrap();
+            assert_eq!(restore_live_commitment_mappings(&store, &cells).unwrap(), 1);
+            assert_eq!(restore_live_commitment_mappings(&store, &cells).unwrap(), 0);
+            assert_eq!(cells.get_cell_by_outpoint_key(&key).unwrap(), Some(cell));
+        }
 
         // Settlement
         let settlement_metadata = serde_json::json!({

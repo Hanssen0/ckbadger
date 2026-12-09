@@ -3841,8 +3841,7 @@ impl CkbadgerStore {
             }
         }
 
-        // 8f. Delete Fiber channel data for rolled-back blocks.
-        // Simplest approach for dev: wipe all Fiber CFs and let resync rebuild.
+        // 8f. Roll back Fiber channel state for discarded blocks.
         {
             let mut fiber_removed = 0u64;
             let mut stage = RollbackStageProgress::new("delete_fiber_channels");
@@ -3927,8 +3926,9 @@ impl CkbadgerStore {
                 stage.tick(fiber_removed);
             }
 
-            // Sweep CF_FIBER_CHANNEL_BY_COMMITMENT: delete all entries whose channel_id
-            // no longer exists or was reset. Simpler than tracking exact keys.
+            // Remove mappings for removed channels or discarded force-closes.
+            // A settlement changes only the channel row; rolling it back leaves
+            // the prior commitment in place for the replacement settlement.
             let iter = self.iterator_cf(self.cf_fiber_channel_by_commitment(), IteratorMode::Start);
             for item in iter {
                 let (key, value) = item.map_err(|e| {
@@ -3937,16 +3937,11 @@ impl CkbadgerStore {
                         e
                     )
                 })?;
-                // value is the channel_id; check if that channel was opened,
-                // force-closed, or settled after rollback_to (i.e. it will be
-                // deleted or reset to Open by the channel sweep above).
-                // NOTE: this reads from the DB, which still holds the PRE-reset
-                // channel state, so settlement_block is still set even though
-                // the batch already reset the channel to Open.
+                // The preceding sweep's channel updates are still staged, so
+                // this read sees the original open and close heights.
                 if let Ok(Some(ch)) = self.get_fiber_channel(&value) {
                     if ch.open_block > rollback_to
                         || ch.close_block.is_some_and(|b| b > rollback_to)
-                        || ch.settlement_block.is_some_and(|b| b > rollback_to)
                     {
                         batch.delete_cf(self.cf_fiber_channel_by_commitment(), &key);
                     }
@@ -10875,7 +10870,7 @@ mod tests {
     }
 
     #[test]
-    fn test_fiber_commitment_sweep_cleans_settlement_after_rollback() {
+    fn test_fiber_commitment_mapping_survives_settlement_rollback() {
         let dir = tempfile::tempdir().unwrap();
         let store = CkbadgerStore::open_test_unified(dir.path()).unwrap();
 
@@ -10936,13 +10931,14 @@ mod tests {
         // Rollback to block 120.
         store.rollback_to_block(120).unwrap();
 
-        // Verify commitment index was cleaned up.
+        // The commitment predates the rolled-back settlement and remains live.
         let commitment_entry = store
             .get_cf(store.cf_fiber_channel_by_commitment(), &commitment_hash)
             .unwrap();
-        assert!(
-            commitment_entry.is_none(),
-            "commitment index should be deleted when settlement_block > rollback_to"
+        assert_eq!(
+            commitment_entry.as_deref(),
+            Some(channel_id.as_slice()),
+            "replaying a settlement still needs the surviving commitment mapping"
         );
 
         // Verify channel was restored to ForceClosed (close at block 100 survives
@@ -10954,6 +10950,19 @@ mod tests {
         // Close fields are preserved because close_block (100) <= rollback_to (120).
         assert_eq!(ch.close_block, Some(100));
         assert_eq!(ch.close_tx_hash, Some(vec![0xEE; 32]));
+
+        // Rolling back past the force-close must still remove the mapping.
+        store.rollback_to_block(75).unwrap();
+        assert_eq!(
+            store
+                .get_fiber_channel_id_by_commitment(&commitment_hash)
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            store.get_fiber_channel(&channel_id).unwrap().unwrap().state,
+            FiberChannelState::Open
+        );
     }
 
     #[test]

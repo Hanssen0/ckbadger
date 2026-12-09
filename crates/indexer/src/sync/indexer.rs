@@ -1435,6 +1435,15 @@ impl Indexer {
             self.record_flight_event("startup_cleanup_completed", "ok");
         }
         init_result?;
+        if actual_start > 0 && !bulk_sync_mode {
+            let restored = crate::db::writer::fiber::restore_live_commitment_mappings(
+                self.writer.store(),
+                &self.append_only_store,
+            )?;
+            if restored > 0 {
+                info!(restored, "Restored missing live Fiber commitment mappings");
+            }
+        }
         // Undo-log rollback is now handled inside init_sync_start_with_options
         // before canonical rollback, matching the normal reorg path ordering.
         self.reconcile_hodl_tracker_with_tip(actual_start)?;
